@@ -19,6 +19,20 @@ A Material You terminal emulator built with Tauri 2, React, TypeScript, and xter
 
 ## Installation (Linux)
 
+### Quick Install (`curl`)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/skinkai-killface/levantica/main/install.sh | bash
+```
+
+To uninstall:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/skinkai-killface/levantica/main/install.sh | bash -s -- --uninstall
+```
+
+### Packages
+
 Download the latest package for your distribution from [GitHub Releases](https://github.com/skinkai-killface/levantica/releases):
 
 - **Debian / Ubuntu (`.deb`):**

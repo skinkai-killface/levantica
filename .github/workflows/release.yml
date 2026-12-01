@@ -50,6 +50,17 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'Levantica ${{ github.ref_name }}'
-          releaseBody: 'Linux release packages (`.deb`, `.rpm`, `.AppImage`).'
+          releaseBody: 'Linux release packages (`.deb`, `.rpm`, `.AppImage`, `.tar.gz`).'
           releaseDraft: false
           prerelease: false
+
+      - name: Package and upload standalone tar.gz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p dist-tar
+          cp src-tauri/target/release/levantica dist-tar/levantica
+          cp packaging/aur/levantica.desktop dist-tar/levantica.desktop
+          cp src-tauri/icons/128x128.png dist-tar/levantica.png
+          tar -czf levantica-linux-x86_64.tar.gz -C dist-tar levantica levantica.desktop levantica.png
+          gh release upload "${{ github.ref_name }}" levantica-linux-x86_64.tar.gz --clobber
