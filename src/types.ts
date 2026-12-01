@@ -33,6 +33,12 @@ export interface LeafPane {
   sessionId: number | null;
   title: string;
   cwd?: string;
+  command?: string[];
+}
+
+export interface LaunchOptions {
+  cwd: string | null;
+  command: string[] | null;
 }
 
 export interface SplitPane {
@@ -66,6 +72,10 @@ export interface TerminalSettings {
   cursorStyle: CursorStyle;
   cursorBlink: boolean;
   copyOnSelect: boolean;
+  padding: number;
+  tilingMode: boolean;
+  autoHideHeader: boolean;
+  dimInactivePanes: boolean;
 }
 
 export interface MaterialYouTheme {

@@ -290,7 +290,7 @@ export const TerminalInstance = React.memo(function TerminalInstance({
           openSearchBar();
           return false;
         }
-        if (["t", "d", "e", "w"].includes(key)) {
+        if (["t", "d", "e", "w", "z"].includes(key)) {
           return false;
         }
       }
@@ -381,6 +381,7 @@ export const TerminalInstance = React.memo(function TerminalInstance({
           rows,
           cwd: pane.cwd ?? null,
           shell: null,
+          command: pane.command ?? null,
           onEvent,
         });
 

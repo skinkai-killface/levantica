@@ -1,6 +1,6 @@
 # Maintainer: skinkai-killface <nawmbad@gmail.com>
 pkgname=levantica
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Material You Terminal Emulator built with Tauri, React, and xterm.js"
 arch=('x86_64')

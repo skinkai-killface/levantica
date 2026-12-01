@@ -12,6 +12,7 @@ pub struct PtySession {
     writer: Box<dyn Write + Send>,
     master: Box<dyn MasterPty + Send>,
     child: Box<dyn Child + Send + Sync>,
+    pid: Option<u32>,
 }
 
 pub struct PtyState {
@@ -134,6 +135,7 @@ pub fn pty_spawn(
     rows: u16,
     cwd: Option<String>,
     shell: Option<String>,
+    command: Option<Vec<String>>,
     on_event: Channel<PtyChannelEvent>,
 ) -> Result<SpawnResult, String> {
     let pty_system = native_pty_system();
@@ -149,11 +151,22 @@ pub fn pty_spawn(
         })
         .map_err(|e| format!("Failed to open PTY: {e}"))?;
 
-    let shell_path = resolve_shell(shell);
     let cwd_path = resolve_cwd(cwd);
     let cwd_str = cwd_path.to_string_lossy().to_string();
 
-    let mut cmd = CommandBuilder::new(&shell_path);
+    let (shell_path, mut cmd) = if let Some(args) = command.filter(|a| !a.is_empty()) {
+        let program = args[0].clone();
+        let mut builder = CommandBuilder::new(&program);
+        if args.len() > 1 {
+            builder.args(&args[1..]);
+        }
+        (program, builder)
+    } else {
+        let resolved = resolve_shell(shell);
+        let builder = CommandBuilder::new(&resolved);
+        (resolved, builder)
+    };
+
     cmd.cwd(&cwd_path);
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
@@ -163,7 +176,8 @@ pub fn pty_spawn(
     let child = pair
         .slave
         .spawn_command(cmd)
-        .map_err(|e| format!("Failed to spawn shell '{shell_path}': {e}"))?;
+        .map_err(|e| format!("Failed to spawn '{shell_path}': {e}"))?;
+    let pid = child.process_id();
 
     drop(pair.slave);
 
@@ -189,6 +203,7 @@ pub fn pty_spawn(
                 writer,
                 master: pair.master,
                 child,
+                pid,
             },
         );
     }
@@ -300,4 +315,15 @@ pub fn pty_kill(state: State<'_, PtyState>, session_id: u32) -> Result<(), Strin
         let _ = session.child.wait();
     }
     Ok(())
+}
+
+#[tauri::command]
+pub fn pty_get_cwd(state: State<'_, PtyState>, session_id: u32) -> Option<String> {
+    let pid = {
+        let guard = state.sessions.lock().ok()?;
+        guard.get(&session_id)?.pid?
+    };
+    std::fs::read_link(format!("/proc/{pid}/cwd"))
+        .ok()
+        .map(|p| p.to_string_lossy().to_string())
 }

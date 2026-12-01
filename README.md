@@ -6,10 +6,12 @@ Material You terminal emulator for Linux built on Tauri 2, React, and xterm.js.
 
 - Dynamic Material You color schemes (`dark`, `light`, `system`) with contrast and palette variant controls
 - Wallpaper color extraction (Hyprland/Wayland/X11) or custom seed color
-- Tabs and horizontal/vertical split panes
+- Tabs and horizontal/vertical split panes with live `/proc` working directory inheritance
+- Tiling WM mode (borderless, no window controls), auto-hide header, and Zen mode (`Ctrl+Shift+Z`)
 - Buffer search (`Ctrl+Shift+F`) with case-sensitive and regex toggles
 - Right-click context menu, middle-click paste, and optional copy-on-select
-- Configurable cursor style (`bar`, `block`, `underline`), font, and background opacity
+- Configurable cursor style, padding, font, background opacity, and inactive pane dimming stored in `~/.config/levantica/config.json`
+- CLI flags (`levantica -d <dir>`, `levantica -e <cmd...>`)
 
 ## Installation
 
@@ -51,6 +53,7 @@ Download packages from [GitHub Releases](https://github.com/skinkai-killface/lev
 | `Ctrl+Shift+E` | Split horizontally |
 | `Ctrl+Alt+Left/Right` | Focus neighbor pane |
 | `Ctrl+Shift+F` | Search in terminal |
+| `Ctrl+Shift+Z` | Toggle Zen mode (hide header) |
 | `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / Paste |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `Ctrl+,` | Toggle theme settings |

@@ -369,6 +369,22 @@ export function ThemeDrawer({
             }
           />
 
+          <div className="m3-card-row m3-mt">
+            <span className="m3-section-label">Отступы терминала</span>
+            <span className="m3-value-badge">{settings.padding} px</span>
+          </div>
+          <input
+            type="range"
+            className="m3-slider"
+            min={0}
+            max={24}
+            step={2}
+            value={settings.padding}
+            onChange={(e) =>
+              onUpdateSettings({ padding: Number(e.target.value) })
+            }
+          />
+
           <span className="m3-section-label m3-mt">Семейство шрифтов</span>
           <select
             className="m3-select"
@@ -416,6 +432,38 @@ export function ThemeDrawer({
             >
               {settings.copyOnSelect && <Check size={13} />}
               <span>Copy on select</span>
+            </button>
+            <button
+              type="button"
+              className={`m3-filter-chip ${settings.tilingMode ? "is-selected" : ""}`}
+              onClick={() =>
+                onUpdateSettings({ tilingMode: !settings.tilingMode })
+              }
+            >
+              {settings.tilingMode && <Check size={13} />}
+              <span>Tiling WM (Hyprland)</span>
+            </button>
+            <button
+              type="button"
+              className={`m3-filter-chip ${settings.autoHideHeader ? "is-selected" : ""}`}
+              onClick={() =>
+                onUpdateSettings({ autoHideHeader: !settings.autoHideHeader })
+              }
+            >
+              {settings.autoHideHeader && <Check size={13} />}
+              <span>Скрывать шапку (1 таб)</span>
+            </button>
+            <button
+              type="button"
+              className={`m3-filter-chip ${settings.dimInactivePanes ? "is-selected" : ""}`}
+              onClick={() =>
+                onUpdateSettings({
+                  dimInactivePanes: !settings.dimInactivePanes,
+                })
+              }
+            >
+              {settings.dimInactivePanes && <Check size={13} />}
+              <span>Приглушать сплиты</span>
             </button>
           </div>
         </section>

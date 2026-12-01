@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { HeaderBar } from "./components/HeaderBar";
@@ -9,6 +9,7 @@ import {
   generateMaterialYouTheme,
 } from "./theme/materialYou";
 import type {
+  LaunchOptions,
   LeafPane,
   SplitDirection,
   TabItem,
@@ -43,6 +44,10 @@ const DEFAULT_SETTINGS: TerminalSettings = {
   cursorStyle: "bar",
   cursorBlink: true,
   copyOnSelect: false,
+  padding: 10,
+  tilingMode: false,
+  autoHideHeader: false,
+  dimInactivePanes: true,
 };
 
 function loadInitialSettings(): TerminalSettings {
@@ -55,12 +60,13 @@ function loadInitialSettings(): TerminalSettings {
   }
 }
 
-function createInitialTab(cwd?: string): TabItem {
+function createInitialTab(cwd?: string, command?: string[]): TabItem {
   const leaf = createLeafPane("Shell");
   if (cwd) leaf.cwd = cwd;
+  if (command && command.length > 0) leaf.command = command;
   return {
     id: nextNodeId("tab"),
-    title: "Shell",
+    title: command?.[0]?.split("/").pop() || "Shell",
     root: leaf,
     activePaneId: leaf.id,
   };
@@ -75,8 +81,10 @@ export function App() {
   const [wallpaperError, setWallpaperError] = useState<string | null>(null);
   const [isSyncingWallpaper, setIsSyncingWallpaper] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const configLoadedRef = useRef(false);
 
-  const [tabs, setTabs] = useState<TabItem[]>(() => [createInitialTab()]);
+  const [tabs, setTabs] = useState<TabItem[]>([]);
   const [activeTabId, setActiveTabId] = useState<string>(() => "");
 
   const effectiveActiveTabId = useMemo(() => {
@@ -91,11 +99,51 @@ export function App() {
   }, [activeTabId, tabs]);
 
   useEffect(() => {
+    invoke<LaunchOptions>("get_launch_options")
+      .then((opts) => {
+        const first = createInitialTab(
+          opts.cwd ?? undefined,
+          opts.command ?? undefined
+        );
+        setTabs([first]);
+        setActiveTabId(first.id);
+      })
+      .catch(() => {
+        const first = createInitialTab();
+        setTabs([first]);
+        setActiveTabId(first.id);
+      });
+  }, []);
+
+  useEffect(() => {
+    invoke<Partial<TerminalSettings> | null>("load_config")
+      .then((diskConfig) => {
+        if (diskConfig && typeof diskConfig === "object") {
+          setSettings((prev) => ({ ...prev, ...diskConfig }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        configLoadedRef.current = true;
+      });
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
     }
+    if (configLoadedRef.current) {
+      invoke("save_config", { config: settings }).catch(() => {});
+    }
   }, [settings]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--terminal-padding",
+      `${settings.padding}px`
+    );
+  }, [settings.padding]);
 
   useEffect(() => {
     if (!window.matchMedia) return;
@@ -170,15 +218,30 @@ export function App() {
     }));
   }, []);
 
-  const handleCreateTab = useCallback(() => {
+  const resolveLiveCwd = useCallback(async (pane: LeafPane | null) => {
+    if (!pane) return undefined;
+    if (pane.sessionId !== null) {
+      try {
+        const live = await invoke<string | null>("pty_get_cwd", {
+          sessionId: pane.sessionId,
+        });
+        if (live) return live;
+      } catch {
+      }
+    }
+    return pane.cwd;
+  }, []);
+
+  const handleCreateTab = useCallback(async () => {
     const activeTab = tabs.find((t) => t.id === effectiveActiveTabId);
     const activePane = activeTab
       ? findPaneById(activeTab.root, activeTab.activePaneId)
       : null;
-    const newTab = createInitialTab(activePane?.cwd);
+    const cwd = await resolveLiveCwd(activePane);
+    const newTab = createInitialTab(cwd);
     setTabs((prev) => [...prev, newTab]);
     setActiveTabId(newTab.id);
-  }, [tabs, effectiveActiveTabId]);
+  }, [tabs, effectiveActiveTabId, resolveLiveCwd]);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -207,13 +270,18 @@ export function App() {
   }, []);
 
   const handleSplitActive = useCallback(
-    (direction: SplitDirection) => {
+    async (direction: SplitDirection) => {
+      const currentTab = tabs.find((t) => t.id === effectiveActiveTabId);
+      const activeLeaf = currentTab
+        ? findPaneById(currentTab.root, currentTab.activePaneId)
+        : null;
+      const liveCwd = await resolveLiveCwd(activeLeaf);
       setTabs((prev) =>
         prev.map((tab) => {
           if (tab.id !== effectiveActiveTabId) return tab;
-          const activeLeaf = findPaneById(tab.root, tab.activePaneId);
-          const newLeaf = createLeafPane(activeLeaf?.title || "Shell");
-          if (activeLeaf?.cwd) newLeaf.cwd = activeLeaf.cwd;
+          const leaf = findPaneById(tab.root, tab.activePaneId);
+          const newLeaf = createLeafPane(leaf?.title || "Shell");
+          if (liveCwd) newLeaf.cwd = liveCwd;
           return {
             ...tab,
             root: splitPaneInTree(tab.root, tab.activePaneId, direction, newLeaf),
@@ -222,7 +290,7 @@ export function App() {
         })
       );
     },
-    [effectiveActiveTabId]
+    [tabs, effectiveActiveTabId, resolveLiveCwd]
   );
 
   const handleClosePane = useCallback((tabId: string, paneId: string) => {
@@ -336,6 +404,11 @@ export function App() {
           }
           return;
         }
+        if (key === "z") {
+          e.preventDefault();
+          setZenMode((v) => !v);
+          return;
+        }
       }
 
       if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key === ",") {
@@ -392,24 +465,34 @@ export function App() {
     handleFocusPane,
   ]);
 
+  const hideHeader =
+    zenMode || (settings.autoHideHeader && tabs.length <= 1 && !isDrawerOpen);
+
   return (
-    <div className="m3-window-shell">
-      <HeaderBar
-        tabs={tabs}
-        activeTabId={effectiveActiveTabId}
-        themeMode={settings.mode}
-        followWallpaper={settings.followWallpaper}
-        isDrawerOpen={isDrawerOpen}
-        isSyncingWallpaper={isSyncingWallpaper}
-        onSelectTab={setActiveTabId}
-        onCreateTab={handleCreateTab}
-        onCloseTab={handleCloseTab}
-        onRenameTab={handleRenameTab}
-        onSplitActive={handleSplitActive}
-        onSyncWallpaper={() => syncFromWallpaper(undefined, true)}
-        onCycleThemeMode={handleCycleThemeMode}
-        onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
-      />
+    <div
+      className={`m3-window-shell ${settings.tilingMode ? "is-tiling" : ""} ${
+        settings.dimInactivePanes ? "is-dim-inactive" : ""
+      }`}
+    >
+      {!hideHeader && (
+        <HeaderBar
+          tabs={tabs}
+          activeTabId={effectiveActiveTabId}
+          themeMode={settings.mode}
+          followWallpaper={settings.followWallpaper}
+          tilingMode={settings.tilingMode}
+          isDrawerOpen={isDrawerOpen}
+          isSyncingWallpaper={isSyncingWallpaper}
+          onSelectTab={setActiveTabId}
+          onCreateTab={handleCreateTab}
+          onCloseTab={handleCloseTab}
+          onRenameTab={handleRenameTab}
+          onSplitActive={handleSplitActive}
+          onSyncWallpaper={() => syncFromWallpaper(undefined, true)}
+          onCycleThemeMode={handleCycleThemeMode}
+          onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
+        />
+      )}
 
       <main className="m3-workspace">
         <div className="m3-terminal-stage">

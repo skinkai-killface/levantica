@@ -24,6 +24,7 @@ interface HeaderBarProps {
   activeTabId: string;
   themeMode: ThemeMode;
   followWallpaper: boolean;
+  tilingMode: boolean;
   isDrawerOpen: boolean;
   isSyncingWallpaper: boolean;
   onSelectTab: (tabId: string) => void;
@@ -164,6 +165,7 @@ export const HeaderBar = React.memo(function HeaderBar({
   activeTabId,
   themeMode,
   followWallpaper,
+  tilingMode,
   isDrawerOpen,
   isSyncingWallpaper,
   onSelectTab,
@@ -277,24 +279,28 @@ export const HeaderBar = React.memo(function HeaderBar({
           <Palette size={16} />
         </M3IconButton>
 
-        <span className="m3-header-divider" />
+        {!tilingMode && (
+          <>
+            <span className="m3-header-divider" />
 
-        <M3IconButton title="Свернуть" onClick={handleMinimize}>
-          <Minus size={15} />
-        </M3IconButton>
-        <M3IconButton
-          title={isMaximized ? "Восстановить" : "Развернуть"}
-          onClick={handleMaximize}
-        >
-          {isMaximized ? <Copy size={13} /> : <Maximize2 size={14} />}
-        </M3IconButton>
-        <M3IconButton
-          title="Закрыть окно"
-          className="is-danger"
-          onClick={handleClose}
-        >
-          <X size={15} />
-        </M3IconButton>
+            <M3IconButton title="Свернуть" onClick={handleMinimize}>
+              <Minus size={15} />
+            </M3IconButton>
+            <M3IconButton
+              title={isMaximized ? "Восстановить" : "Развернуть"}
+              onClick={handleMaximize}
+            >
+              {isMaximized ? <Copy size={13} /> : <Maximize2 size={14} />}
+            </M3IconButton>
+            <M3IconButton
+              title="Закрыть окно"
+              className="is-danger"
+              onClick={handleClose}
+            >
+              <X size={15} />
+            </M3IconButton>
+          </>
+        )}
       </div>
     </header>
   );
