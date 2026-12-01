@@ -449,7 +449,6 @@ export const TerminalInstance = React.memo(function TerminalInstance({
       fitAddonRef.current = null;
       searchAddonRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pane.id]);
 
   useEffect(() => {
@@ -470,7 +469,6 @@ export const TerminalInstance = React.memo(function TerminalInstance({
       try {
         fitAddon?.fit();
       } catch {
-        // ignore
       }
     });
   }, [fontSize, fontFamily]);
@@ -502,7 +500,6 @@ export const TerminalInstance = React.memo(function TerminalInstance({
         try {
           fitAddonRef.current?.fit();
         } catch {
-          // ignore
         }
         if (isActivePane) {
           terminalRef.current?.focus();

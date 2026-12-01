@@ -94,7 +94,6 @@ export function App() {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
-      // ignore storage errors
     }
   }, [settings]);
 
@@ -114,7 +113,6 @@ export function App() {
         settings.contrast,
         settings.schemeVariant
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       settings.seedColor,
       settings.mode,
@@ -156,7 +154,6 @@ export function App() {
 
   useEffect(() => {
     syncFromWallpaper(undefined, settings.followWallpaper);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updateSettings = useCallback((patch: Partial<TerminalSettings>) => {
