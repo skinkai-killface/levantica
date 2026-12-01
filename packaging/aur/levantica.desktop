@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Levantica
+Comment=Material You Terminal Emulator
+Exec=levantica
+Icon=levantica
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;prompt;material;
+StartupWMClass=levantica

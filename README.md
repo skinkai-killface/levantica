@@ -17,6 +17,30 @@ A Material You terminal emulator built with Tauri 2, React, TypeScript, and xter
 - **Backend:** Rust, Tauri 2, `portable-pty`
 - **Frontend:** React 19, TypeScript, Vite, `xterm.js`, `@material/material-color-utilities`, `lucide-react`
 
+## Installation (Linux)
+
+Download the latest package for your distribution from [GitHub Releases](https://github.com/skinkai-killface/levantica/releases):
+
+- **Debian / Ubuntu (`.deb`):**
+  ```bash
+  sudo apt install ./Levantica_*_amd64.deb
+  ```
+- **Fedora / RHEL (`.rpm`):**
+  ```bash
+  sudo dnf install ./Levantica-*.x86_64.rpm
+  ```
+- **Universal (`.AppImage`):**
+  ```bash
+  chmod +x Levantica_*_amd64.AppImage
+  ./Levantica_*_amd64.AppImage
+  ```
+- **Arch Linux / CachyOS (`PKGBUILD`):**
+  ```bash
+  git clone https://github.com/skinkai-killface/levantica.git
+  cd levantica/packaging/aur
+  makepkg -si
+  ```
+
 ## Development
 
 ### Prerequisites
