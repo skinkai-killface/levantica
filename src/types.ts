@@ -4,6 +4,7 @@ export type ThemeMode = "dark" | "light" | "system";
 export type ContrastLevel = "standard" | "medium" | "high";
 export type SchemeVariant = "tonalSpot" | "vibrant" | "expressive" | "neutral";
 export type SplitDirection = "horizontal" | "vertical";
+export type CursorStyle = "bar" | "block" | "underline";
 
 export interface WallpaperPaletteResult {
   seedColor: string;
@@ -62,6 +63,9 @@ export interface TerminalSettings {
   fontFamily: string;
   bgOpacity: number;
   followWallpaper: boolean;
+  cursorStyle: CursorStyle;
+  cursorBlink: boolean;
+  copyOnSelect: boolean;
 }
 
 export interface MaterialYouTheme {

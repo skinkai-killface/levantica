@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type {
   ContrastLevel,
+  CursorStyle,
   MaterialYouTheme,
   SchemeVariant,
   TerminalSettings,
@@ -57,6 +58,12 @@ const VARIANT_OPTIONS: { value: SchemeVariant; label: string }[] = [
   { value: "vibrant", label: "Vibrant" },
   { value: "expressive", label: "Expressive" },
   { value: "neutral", label: "Neutral" },
+];
+
+const CURSOR_STYLE_OPTIONS: { value: CursorStyle; label: string }[] = [
+  { value: "bar", label: "Bar" },
+  { value: "block", label: "Block" },
+  { value: "underline", label: "Underline" },
 ];
 
 const FONT_PRESETS = [
@@ -374,6 +381,43 @@ export function ThemeDrawer({
               </option>
             ))}
           </select>
+
+          <span className="m3-section-label m3-mt">Стиль курсора</span>
+          <div className="m3-segmented-group">
+            {CURSOR_STYLE_OPTIONS.map((opt) => (
+              <M3ChoiceButton
+                key={opt.value}
+                selected={settings.cursorStyle === opt.value}
+                onClick={() => onUpdateSettings({ cursorStyle: opt.value })}
+              >
+                {opt.label}
+              </M3ChoiceButton>
+            ))}
+          </div>
+
+          <span className="m3-section-label m3-mt">Поведение</span>
+          <div className="m3-chip-grid">
+            <button
+              type="button"
+              className={`m3-filter-chip ${settings.cursorBlink ? "is-selected" : ""}`}
+              onClick={() =>
+                onUpdateSettings({ cursorBlink: !settings.cursorBlink })
+              }
+            >
+              {settings.cursorBlink && <Check size={13} />}
+              <span>Мигание курсора</span>
+            </button>
+            <button
+              type="button"
+              className={`m3-filter-chip ${settings.copyOnSelect ? "is-selected" : ""}`}
+              onClick={() =>
+                onUpdateSettings({ copyOnSelect: !settings.copyOnSelect })
+              }
+            >
+              {settings.copyOnSelect && <Check size={13} />}
+              <span>Copy on select</span>
+            </button>
+          </div>
         </section>
 
         <section className="m3-card">

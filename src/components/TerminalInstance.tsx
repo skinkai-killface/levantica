@@ -1,12 +1,23 @@
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { CanvasAddon } from "@xterm/addon-canvas";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type ITheme } from "@xterm/xterm";
-import { X } from "lucide-react";
-import type { LeafPane, SpawnResult } from "../types";
+import {
+  ChevronDown,
+  ChevronUp,
+  Clipboard,
+  Copy,
+  Columns2,
+  Rows2,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
+import type { CursorStyle, LeafPane, SpawnResult, SplitDirection } from "../types";
 
 type PtyChannelEvent =
   | { event: "output"; data: string }
@@ -21,8 +32,12 @@ interface TerminalInstanceProps {
   fontSize: number;
   fontFamily: string;
   bgOpacity: number;
+  cursorStyle: CursorStyle;
+  cursorBlink: boolean;
+  copyOnSelect: boolean;
   onFocusPane: (paneId: string) => void;
   onClosePane: (paneId: string) => void;
+  onSplitPane: (direction: SplitDirection) => void;
   onPaneMetaChange: (
     paneId: string,
     patch: Partial<Pick<LeafPane, "sessionId" | "title" | "cwd">>
@@ -49,31 +64,106 @@ export const TerminalInstance = React.memo(function TerminalInstance({
   fontSize,
   fontFamily,
   bgOpacity,
+  cursorStyle,
+  cursorBlink,
+  copyOnSelect,
   onFocusPane,
   onClosePane,
+  onSplitPane,
   onPaneMetaChange,
   onFontSizeStep,
 }: TerminalInstanceProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
+  const searchAddonRef = useRef<SearchAddon | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const webglAddonRef = useRef<WebglAddon | null>(null);
   const canvasAddonRef = useRef<CanvasAddon | null>(null);
   const sessionIdRef = useRef<number | null>(null);
   const lastPtySizeRef = useRef<{ cols: number; rows: number } | null>(null);
+  const copyOnSelectRef = useRef(copyOnSelect);
+  copyOnSelectRef.current = copyOnSelect;
+
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
+  const [searchRegex, setSearchRegex] = useState(false);
+  const [searchMatchFound, setSearchMatchFound] = useState<boolean | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(
+    null
+  );
 
   const callbacksRef = useRef({
     onFocusPane,
     onClosePane,
+    onSplitPane,
     onPaneMetaChange,
     onFontSizeStep,
   });
   callbacksRef.current = {
     onFocusPane,
     onClosePane,
+    onSplitPane,
     onPaneMetaChange,
     onFontSizeStep,
   };
+
+  const pasteFromClipboard = useCallback(() => {
+    navigator.clipboard
+      .readText()
+      .then((text) => {
+        if (text && sessionIdRef.current !== null) {
+          terminalRef.current?.paste(text);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const copySelectionToClipboard = useCallback(() => {
+    const selection = terminalRef.current?.getSelection();
+    if (selection) {
+      navigator.clipboard.writeText(selection).catch(() => {});
+    }
+  }, []);
+
+  const openSearchBar = useCallback(() => {
+    setIsSearchOpen(true);
+    requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+  }, []);
+
+  const closeSearchBar = useCallback(() => {
+    setIsSearchOpen(false);
+    setSearchMatchFound(null);
+    searchAddonRef.current?.clearDecorations();
+    terminalRef.current?.focus();
+  }, []);
+
+  const runSearch = useCallback(
+    (direction: "next" | "prev", queryOverride?: string) => {
+      const q = queryOverride ?? searchQuery;
+      const addon = searchAddonRef.current;
+      if (!addon || !q) {
+        addon?.clearDecorations();
+        setSearchMatchFound(null);
+        return;
+      }
+      const opts = {
+        caseSensitive: searchCaseSensitive,
+        regex: searchRegex,
+        incremental: direction === "next",
+      };
+      const found =
+        direction === "next"
+          ? addon.findNext(q, opts)
+          : addon.findPrevious(q, opts);
+      setSearchMatchFound(found);
+    },
+    [searchQuery, searchCaseSensitive, searchRegex]
+  );
 
   const attachCanvas = (term: Terminal) => {
     if (canvasAddonRef.current) return;
@@ -127,8 +217,8 @@ export const TerminalInstance = React.memo(function TerminalInstance({
     const term = new Terminal({
       allowProposedApi: true,
       allowTransparency: true,
-      cursorBlink: true,
-      cursorStyle: "bar",
+      cursorBlink,
+      cursorStyle,
       cursorWidth: 2,
       fontSize,
       fontFamily,
@@ -140,12 +230,15 @@ export const TerminalInstance = React.memo(function TerminalInstance({
 
     const fitAddon = new FitAddon();
     const webLinksAddon = new WebLinksAddon();
+    const searchAddon = new SearchAddon();
     term.loadAddon(fitAddon);
     term.loadAddon(webLinksAddon);
+    term.loadAddon(searchAddon);
     term.open(container);
 
     terminalRef.current = term;
     fitAddonRef.current = fitAddon;
+    searchAddonRef.current = searchAddon;
 
     const sendResizeIfChanged = (sid: number, cols: number, rows: number) => {
       const prev = lastPtySizeRef.current;
@@ -193,12 +286,19 @@ export const TerminalInstance = React.memo(function TerminalInstance({
             .catch(() => {});
           return false;
         }
+        if (key === "f") {
+          openSearchBar();
+          return false;
+        }
         if (["t", "d", "e", "w"].includes(key)) {
           return false;
         }
       }
 
       if (ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+        if (ev.key >= "1" && ev.key <= "9") {
+          return false;
+        }
         if (ev.key === "=" || ev.key === "+") {
           callbacksRef.current.onFontSizeStep(1);
           return false;
@@ -238,6 +338,28 @@ export const TerminalInstance = React.memo(function TerminalInstance({
         sendResizeIfChanged(sid, cols, rows);
       }
     });
+
+    const selectionDisposable = term.onSelectionChange(() => {
+      if (!copyOnSelectRef.current) return;
+      const selection = term.getSelection();
+      if (selection) {
+        navigator.clipboard.writeText(selection).catch(() => {});
+      }
+    });
+
+    const handleMiddleMouseDown = (e: MouseEvent) => {
+      if (e.button === 1) {
+        e.preventDefault();
+      }
+    };
+    const handleMiddleAuxClick = (e: MouseEvent) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        pasteFromClipboard();
+      }
+    };
+    container.addEventListener("mousedown", handleMiddleMouseDown);
+    container.addEventListener("auxclick", handleMiddleAuxClick);
 
     const spawnPty = async () => {
       const onEvent = new Channel<PtyChannelEvent>((message) => {
@@ -307,6 +429,9 @@ export const TerminalInstance = React.memo(function TerminalInstance({
       dataDisposable.dispose();
       titleDisposable.dispose();
       resizeDisposable.dispose();
+      selectionDisposable.dispose();
+      container.removeEventListener("mousedown", handleMiddleMouseDown);
+      container.removeEventListener("auxclick", handleMiddleAuxClick);
       if (sessionIdRef.current !== null) {
         invoke("pty_kill", { sessionId: sessionIdRef.current }).catch(() => {});
         sessionIdRef.current = null;
@@ -322,6 +447,7 @@ export const TerminalInstance = React.memo(function TerminalInstance({
       term.dispose();
       terminalRef.current = null;
       fitAddonRef.current = null;
+      searchAddonRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pane.id]);
@@ -350,6 +476,27 @@ export const TerminalInstance = React.memo(function TerminalInstance({
   }, [fontSize, fontFamily]);
 
   useEffect(() => {
+    const term = terminalRef.current;
+    if (!term) return;
+    term.options.cursorStyle = cursorStyle;
+    term.options.cursorBlink = cursorBlink;
+  }, [cursorStyle, cursorBlink]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => {
     if (isTabVisible) {
       requestAnimationFrame(() => {
         try {
@@ -371,7 +518,18 @@ export const TerminalInstance = React.memo(function TerminalInstance({
       }`}
       onMouseDown={() => {
         onFocusPane(pane.id);
-        terminalRef.current?.focus();
+        if (!isSearchOpen) {
+          terminalRef.current?.focus();
+        }
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onFocusPane(pane.id);
+        const menuWidth = 210;
+        const menuHeight = 230;
+        const x = Math.min(e.clientX, window.innerWidth - menuWidth - 8);
+        const y = Math.min(e.clientY, window.innerHeight - menuHeight - 8);
+        setContextMenu({ x: Math.max(8, x), y: Math.max(8, y) });
       }}
     >
       {totalPanes > 1 && (
@@ -391,7 +549,167 @@ export const TerminalInstance = React.memo(function TerminalInstance({
           </button>
         </div>
       )}
+
+      {isSearchOpen && (
+        <div
+          className="m3-search-bar"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <Search size={14} className="m3-search-icon" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            className="m3-search-input"
+            placeholder="Поиск в терминале..."
+            value={searchQuery}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSearchQuery(val);
+              runSearch("next", val);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                closeSearchBar();
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                runSearch(e.shiftKey ? "prev" : "next");
+              }
+            }}
+          />
+          {searchQuery && searchMatchFound === false && (
+            <span className="m3-search-miss">0</span>
+          )}
+          <button
+            type="button"
+            className={`m3-search-toggle ${searchCaseSensitive ? "is-active" : ""}`}
+            title="Учитывать регистр"
+            onClick={() => setSearchCaseSensitive((v) => !v)}
+          >
+            Aa
+          </button>
+          <button
+            type="button"
+            className={`m3-search-toggle ${searchRegex ? "is-active" : ""}`}
+            title="Регулярное выражение"
+            onClick={() => setSearchRegex((v) => !v)}
+          >
+            .*
+          </button>
+          <button
+            type="button"
+            className="m3-search-nav-btn"
+            title="Предыдущее (Shift+Enter)"
+            onClick={() => runSearch("prev")}
+          >
+            <ChevronUp size={14} />
+          </button>
+          <button
+            type="button"
+            className="m3-search-nav-btn"
+            title="Следующее (Enter)"
+            onClick={() => runSearch("next")}
+          >
+            <ChevronDown size={14} />
+          </button>
+          <button
+            type="button"
+            className="m3-search-nav-btn"
+            title="Закрыть (Esc)"
+            onClick={closeSearchBar}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       <div className="m3-xterm-host" ref={containerRef} />
+
+      {contextMenu && (
+        <div
+          className="m3-context-menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="m3-context-item"
+            disabled={!terminalRef.current?.hasSelection()}
+            onClick={() => {
+              copySelectionToClipboard();
+              setContextMenu(null);
+              terminalRef.current?.focus();
+            }}
+          >
+            <Copy size={14} />
+            <span>Копировать</span>
+            <kbd>Ctrl+Shift+C</kbd>
+          </button>
+          <button
+            type="button"
+            className="m3-context-item"
+            onClick={() => {
+              pasteFromClipboard();
+              setContextMenu(null);
+              terminalRef.current?.focus();
+            }}
+          >
+            <Clipboard size={14} />
+            <span>Вставить</span>
+            <kbd>Ctrl+Shift+V</kbd>
+          </button>
+          <div className="m3-context-divider" />
+          <button
+            type="button"
+            className="m3-context-item"
+            onClick={() => {
+              setContextMenu(null);
+              openSearchBar();
+            }}
+          >
+            <Search size={14} />
+            <span>Поиск</span>
+            <kbd>Ctrl+Shift+F</kbd>
+          </button>
+          <button
+            type="button"
+            className="m3-context-item"
+            onClick={() => {
+              terminalRef.current?.clear();
+              setContextMenu(null);
+              terminalRef.current?.focus();
+            }}
+          >
+            <Trash2 size={14} />
+            <span>Очистить буфер</span>
+          </button>
+          <div className="m3-context-divider" />
+          <button
+            type="button"
+            className="m3-context-item"
+            onClick={() => {
+              setContextMenu(null);
+              callbacksRef.current.onSplitPane("vertical");
+            }}
+          >
+            <Columns2 size={14} />
+            <span>Разделить по вертикали</span>
+            <kbd>Ctrl+Shift+D</kbd>
+          </button>
+          <button
+            type="button"
+            className="m3-context-item"
+            onClick={() => {
+              setContextMenu(null);
+              callbacksRef.current.onSplitPane("horizontal");
+            }}
+          >
+            <Rows2 size={14} />
+            <span>Разделить по горизонтали</span>
+            <kbd>Ctrl+Shift+E</kbd>
+          </button>
+        </div>
+      )}
     </div>
   );
 });

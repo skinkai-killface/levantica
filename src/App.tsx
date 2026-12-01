@@ -40,6 +40,9 @@ const DEFAULT_SETTINGS: TerminalSettings = {
   fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", monospace',
   bgOpacity: 1.0,
   followWallpaper: true,
+  cursorStyle: "bar",
+  cursorBlink: true,
+  copyOnSelect: false,
 };
 
 function loadInitialSettings(): TerminalSettings {
@@ -344,6 +347,15 @@ export function App() {
         return;
       }
 
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key >= "1" && e.key <= "9") {
+        const index = Number(e.key) - 1;
+        if (index < tabs.length) {
+          e.preventDefault();
+          setActiveTabId(tabs[index].id);
+        }
+        return;
+      }
+
       if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
         setTabs((currentTabs) => {
@@ -421,8 +433,12 @@ export function App() {
                   fontSize={settings.fontSize}
                   fontFamily={settings.fontFamily}
                   bgOpacity={settings.bgOpacity}
+                  cursorStyle={settings.cursorStyle}
+                  cursorBlink={settings.cursorBlink}
+                  copyOnSelect={settings.copyOnSelect}
                   onFocusPane={(paneId) => handleFocusPane(tab.id, paneId)}
                   onClosePane={(paneId) => handleClosePane(tab.id, paneId)}
+                  onSplitPane={handleSplitActive}
                   onResizeSplit={(splitId, ratio) =>
                     handleResizeSplit(tab.id, splitId, ratio)
                   }

@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import type { ITheme } from "@xterm/xterm";
-import type { LeafPane, PaneNode } from "../types";
+import type { CursorStyle, LeafPane, PaneNode, SplitDirection } from "../types";
 import { TerminalInstance } from "./TerminalInstance";
 
 interface SplitPaneViewProps {
@@ -12,8 +12,12 @@ interface SplitPaneViewProps {
   fontSize: number;
   fontFamily: string;
   bgOpacity: number;
+  cursorStyle: CursorStyle;
+  cursorBlink: boolean;
+  copyOnSelect: boolean;
   onFocusPane: (paneId: string) => void;
   onClosePane: (paneId: string) => void;
+  onSplitPane: (direction: SplitDirection) => void;
   onResizeSplit: (splitId: string, ratio: number) => void;
   onPaneMetaChange: (
     paneId: string,
@@ -31,8 +35,12 @@ export function SplitPaneView({
   fontSize,
   fontFamily,
   bgOpacity,
+  cursorStyle,
+  cursorBlink,
+  copyOnSelect,
   onFocusPane,
   onClosePane,
+  onSplitPane,
   onResizeSplit,
   onPaneMetaChange,
   onFontSizeStep,
@@ -50,8 +58,12 @@ export function SplitPaneView({
         fontSize={fontSize}
         fontFamily={fontFamily}
         bgOpacity={bgOpacity}
+        cursorStyle={cursorStyle}
+        cursorBlink={cursorBlink}
+        copyOnSelect={copyOnSelect}
         onFocusPane={onFocusPane}
         onClosePane={onClosePane}
+        onSplitPane={onSplitPane}
         onPaneMetaChange={onPaneMetaChange}
         onFontSizeStep={onFontSizeStep}
       />
@@ -125,8 +137,12 @@ export function SplitPaneView({
           fontSize={fontSize}
           fontFamily={fontFamily}
           bgOpacity={bgOpacity}
+          cursorStyle={cursorStyle}
+          cursorBlink={cursorBlink}
+          copyOnSelect={copyOnSelect}
           onFocusPane={onFocusPane}
           onClosePane={onClosePane}
+          onSplitPane={onSplitPane}
           onResizeSplit={onResizeSplit}
           onPaneMetaChange={onPaneMetaChange}
           onFontSizeStep={onFontSizeStep}
@@ -152,8 +168,12 @@ export function SplitPaneView({
           fontSize={fontSize}
           fontFamily={fontFamily}
           bgOpacity={bgOpacity}
+          cursorStyle={cursorStyle}
+          cursorBlink={cursorBlink}
+          copyOnSelect={copyOnSelect}
           onFocusPane={onFocusPane}
           onClosePane={onClosePane}
+          onSplitPane={onSplitPane}
           onResizeSplit={onResizeSplit}
           onPaneMetaChange={onPaneMetaChange}
           onFontSizeStep={onFontSizeStep}
