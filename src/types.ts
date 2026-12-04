@@ -19,6 +19,7 @@ export interface SystemInfo {
   shell: string;
   username: string;
   desktop: string;
+  isTilingWm: boolean;
 }
 
 export interface SpawnResult {

@@ -51,6 +51,7 @@ pub struct SystemInfo {
     pub shell: String,
     pub username: String,
     pub desktop: String,
+    pub is_tiling_wm: bool,
 }
 
 fn resolve_shell(requested: Option<String>) -> String {
@@ -114,17 +115,50 @@ fn incomplete_utf8_tail_len(buf: &[u8]) -> usize {
     0
 }
 
+fn detect_tiling_wm(desktop: &str) -> bool {
+    for var in [
+        "HYPRLAND_INSTANCE_SIGNATURE",
+        "SWAYSOCK",
+        "I3SOCK",
+        "NIRI_SOCKET",
+    ] {
+        if std::env::var(var).is_ok_and(|v| !v.trim().is_empty()) {
+            return true;
+        }
+    }
+
+    let session = std::env::var("XDG_SESSION_DESKTOP").unwrap_or_default();
+    let combined = format!("{desktop} {session}").to_lowercase();
+    [
+        "hyprland",
+        "sway",
+        "i3",
+        "bspwm",
+        "niri",
+        "river",
+        "awesome",
+        "dwm",
+        "qtile",
+        "xmonad",
+        "herbstluftwm",
+    ]
+    .iter()
+    .any(|wm| combined.contains(wm))
+}
+
 #[tauri::command]
 pub fn get_system_info() -> SystemInfo {
     let home_dir = std::env::var("HOME").unwrap_or_else(|_| "/".to_string());
     let shell = resolve_shell(None);
     let username = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "Linux".to_string());
+    let is_tiling_wm = detect_tiling_wm(&desktop);
     SystemInfo {
         home_dir,
         shell,
         username,
         desktop,
+        is_tiling_wm,
     }
 }
 

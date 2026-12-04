@@ -12,6 +12,7 @@ import type {
   LaunchOptions,
   LeafPane,
   SplitDirection,
+  SystemInfo,
   TabItem,
   TerminalSettings,
   ThemeMode,
@@ -117,10 +118,22 @@ export function App() {
 
   useEffect(() => {
     invoke<Partial<TerminalSettings> | null>("load_config")
-      .then((diskConfig) => {
-        if (diskConfig && typeof diskConfig === "object") {
-          setSettings((prev) => ({ ...prev, ...diskConfig }));
+      .then(async (diskConfig) => {
+        const hasExplicitTiling =
+          diskConfig && typeof diskConfig.tilingMode === "boolean";
+        let detectedTiling: boolean | undefined;
+        if (!hasExplicitTiling) {
+          try {
+            const sys = await invoke<SystemInfo>("get_system_info");
+            detectedTiling = sys.isTilingWm;
+          } catch {
+          }
         }
+        setSettings((prev) => ({
+          ...prev,
+          ...(diskConfig ?? {}),
+          ...(detectedTiling !== undefined ? { tilingMode: detectedTiling } : {}),
+        }));
       })
       .catch(() => {})
       .finally(() => {
